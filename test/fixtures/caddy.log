@@ -1,0 +1,1 @@
+{"ts":1797761100.125,"request":{"remote_ip":"203.0.113.10","client_ip":"203.0.113.11","method":"GET","host":"example.com","uri":"/private/public","headers":{"User-Agent":["ClaudeBot/1.0"]}},"status":200,"size":400}

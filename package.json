@@ -1,0 +1,32 @@
+{
+  "name": "@victor-studios/ai-bot-report",
+  "version": "0.1.0",
+  "description": "Report crawler visits and robots.txt compliance from local access logs.",
+  "license": "MIT",
+  "author": "Victor Studios (https://vstd.io)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/victor-studios/ai-bot-report.git"
+  },
+  "bugs": {
+    "url": "https://github.com/victor-studios/ai-bot-report/issues"
+  },
+  "homepage": "https://github.com/victor-studios/ai-bot-report#readme",
+  "type": "module",
+  "bin": {
+    "ai-bot-report": "./bin/ai-bot-report.js"
+  },
+  "files": ["bin", "src"],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@victor-studios/ai-crawlers": "^0.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
