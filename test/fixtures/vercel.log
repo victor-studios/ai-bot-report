@@ -1,0 +1,5 @@
+{"id":"1","source":"build","timestamp":1797760800000,"message":"Build completed"}
+{"id":"2","source":"edge","timestamp":1797760800000,"requestId":"a1","proxy":{"timestamp":1797760800000,"method":"GET","host":"example.com","path":"/docs?page=2","userAgent":["GPTBot/1.4"],"statusCode":200,"clientIp":"192.0.2.10"}}
+{"id":"3","source":"lambda","timestamp":1797760800005,"requestId":"a1","proxy":{"timestamp":1797760800000,"method":"GET","host":"example.com","path":"/docs?page=2","userAgent":["GPTBot/1.4"],"statusCode":200,"clientIp":"192.0.2.10"}}
+{"id":"4","source":"static","timestamp":1797760801000,"requestId":"a2","proxy":{"timestamp":1797760801000,"method":"GET","host":"example.com","path":"/logo.png","userAgent":["GPTBot/1.4"],"statusCode":200,"clientIp":"192.0.2.10"}}
+{"id":"5","source":"static","timestamp":1797760802000,"requestId":"a3","proxy":{"timestamp":1797760802000,"method":"GET","host":"example.com","path":"/","userAgent":["GPTBot/1.4"],"statusCode":-1,"clientIp":"192.0.2.10"}}

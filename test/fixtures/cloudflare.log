@@ -1,0 +1,4 @@
+{"ClientIP":"192.0.2.10","ClientRequestMethod":"GET","ClientRequestURI":"/about?x=1","ClientRequestUserAgent":"Mozilla/5.0 (compatible; GPTBot/1.4; +https://openai.com/gptbot)","EdgeResponseBytes":120,"EdgeResponseStatus":200,"EdgeStartTimestamp":"2026-12-20T10:00:00Z"}
+{"ClientIP":"2001:db8::1","ClientRequestMethod":"GET","ClientRequestPath":"/private","ClientRequestUserAgent":"ClaudeBot/1.0","EdgeResponseBytes":80,"EdgeResponseStatus":403,"EdgeStartTimestamp":1797760800000000000}
+{"ClientIP":"192.0.2.11","ClientRequestMethod":"GET","ClientRequestURI":"/","ClientRequestUserAgent":"Mozilla/5.0","EdgeResponseBytes":80,"EdgeResponseStatus":200,"EdgeStartTimestamp":1797760800}
+{"ClientIP":"192.0.2.11","ClientRequestMethod":"GET","ClientRequestURI":"/","EdgeResponseStatus":200,"EdgeStartTimestamp":"yesterday"}

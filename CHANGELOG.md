@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-23
+
+First release.
+
+### Added
+
+- Reads Apache, nginx, Caddy, Cloudflare Logpush and Vercel log drain files, plain or gzipped.
+- Requests, bytes, paths, status codes and first and last visit for each AI crawler.
+- `--robots`: checks requests against a robots.txt file or URL, following RFC 9309.
+- `--verify` and `--dns`: tell an operator's own requests from spoofed ones, and count disallowed requests separately for each.
+- `--html`: one self-contained page. `--json`: the same data for scripts.

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { parseLog } from "../src/parse.js";
+import { renderHtml } from "../src/html.js";
 import { createReport } from "../src/report.js";
 import { parseRobots } from "../src/robots.js";
+import { verifyClients } from "../src/verify.js";
 
-const usage = "Usage: ai-bot-report <log...> [--robots file] [--json] [--since 7d] [--show-ips]";
+const usage = "Usage: ai-bot-report <log...> [--robots file|url] [--verify] [--dns] [--html file] [--json] [--since 7d] [--show-ips]";
 const units = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 };
 
 function optionsFromArgs() {
@@ -13,6 +15,9 @@ function optionsFromArgs() {
     allowPositionals: true,
     options: {
       robots: { type: "string" },
+      verify: { type: "boolean" },
+      dns: { type: "boolean" },
+      html: { type: "string" },
       json: { type: "boolean" },
       since: { type: "string" },
       "show-ips": { type: "boolean" },
@@ -30,7 +35,21 @@ function optionsFromArgs() {
     }
     since = Date.now() - milliseconds;
   }
-  return { files: positionals, robots: values.robots, json: values.json, since, showIps: values["show-ips"] };
+  return {
+    files: positionals, robots: values.robots, verify: values.verify || values.dns, dns: values.dns,
+    html: values.html, json: values.json, since, showIps: values["show-ips"],
+  };
+}
+
+async function readRobots(source) {
+  if (!/^https?:\/\//i.test(source)) return readFile(source, "utf8");
+  const response = await fetch(source, {
+    headers: { "user-agent": "ai-bot-report (+https://github.com/victor-studios/ai-bot-report)" },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`the server answered ${response.status}`);
+  if (/^text\/html\b/i.test(response.headers.get("content-type") ?? "")) throw new Error("the server sent an HTML page");
+  return response.text();
 }
 
 function safeText(value) {
@@ -45,11 +64,14 @@ function printTable(result) {
     return;
   }
 
+  const verified = result.crawlers.some((crawler) => crawler.verification);
   const rows = [
-    ["Crawler", "Operator", "Purpose", "Requests", "Bytes", "Paths", "Disallowed"],
+    ["Crawler", "Operator", "Purpose", "Requests", ...(verified ? ["Verified", "Spoofed", "Unverifiable"] : []),
+      "Bytes", "Paths", "Disallowed"],
     ...result.crawlers.map((crawler) => [
       crawler.id, crawler.operator, crawler.purpose.join(", "), String(crawler.requests),
-      String(crawler.bytes), String(crawler.uniquePaths),
+      ...(verified ? ["verified", "spoofed", "unverifiable"].map((name) => String(crawler.verification[name].requests)) : []),
+      crawler.bytes === null ? "—" : String(crawler.bytes), String(crawler.uniquePaths),
       crawler.robots ? `${crawler.robots.disallowed}/${crawler.robots.checked}` : "—",
     ]),
   ];
@@ -64,6 +86,10 @@ function printTable(result) {
     console.log(`  Statuses  ${Object.entries(crawler.statuses).map(([code, count]) => `${code} (${count})`).join(", ")}`);
     console.log(`  Top paths  ${formatPaths(crawler.topPaths)}`);
     if (crawler.robots?.disallowed) {
+      if (crawler.verification) {
+        console.log(`  Disallowed  ${Object.entries(crawler.verification)
+          .map(([verdict, { disallowed }]) => `${verdict} (${disallowed})`).join(", ")}`);
+      }
       console.log(`  Top offending paths  ${formatPaths(crawler.robots.topOffendingPaths)}`);
     }
     if (crawler.ips) console.log(`  IPs  ${crawler.ips.map(safeText).join(", ")}`);
@@ -77,6 +103,7 @@ async function main() {
   } catch (error) {
     console.error(safeText(error.message));
     console.error(usage);
+    process.exitCode = 2;
     return;
   }
   if (!options) {
@@ -84,12 +111,12 @@ async function main() {
     return;
   }
 
-  const { files, robots, json, since, showIps } = options;
+  const { files, robots, verify, dns, html, json, since, showIps } = options;
   const stats = { skipped: 0 };
   let allows;
   if (robots !== undefined) {
     try {
-      allows = parseRobots(await readFile(robots, "utf8"));
+      allows = parseRobots(await readRobots(robots));
     } catch (error) {
       console.error(safeText(`Cannot read ${robots}: ${error.message}`));
       process.exitCode = 1;
@@ -97,7 +124,7 @@ async function main() {
     }
   }
 
-  const report = createReport({ since, showIps, allows });
+  const report = createReport({ since, showIps, verify, allows });
   for (const file of files) {
     try {
       for await (const record of parseLog(file, stats)) report.add(record);
@@ -107,7 +134,16 @@ async function main() {
       return;
     }
   }
-  const result = report.result(stats.skipped);
+  const result = report.result(stats.skipped, verify ? await verifyClients(report.clients(), { dns }) : undefined);
+  if (html !== undefined) {
+    try {
+      await writeFile(html, renderHtml(result));
+    } catch (error) {
+      console.error(safeText(`Cannot write ${html}: ${error.message}`));
+      process.exitCode = 1;
+      return;
+    }
+  }
   if (json) console.log(JSON.stringify(result, null, 2));
   else printTable(result);
 }
