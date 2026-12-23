@@ -1,0 +1,58 @@
+name: "AI Bot Report"
+description: "See which AI crawlers visit your site, which are fake, and whether they obey robots.txt, from your access logs."
+author: "Victor Studios"
+branding:
+  icon: "bar-chart-2"
+  color: "blue"
+inputs:
+  logs:
+    description: "Access logs to read, one path or glob per line. Files ending in .gz are decompressed."
+    required: true
+  robots:
+    description: "robots.txt file or URL to check the requests against."
+    required: false
+  verify:
+    description: "true: check each address against the operator's published ranges."
+    required: false
+    default: "true"
+  dns:
+    description: "true: also use reverse DNS for operators that document it."
+    required: false
+    default: "false"
+  since:
+    description: "Only count requests from this long before now, for example 7d."
+    required: false
+  html:
+    description: "Also write the full report to this HTML file. It contains the requested paths."
+    required: false
+  summary:
+    description: "false: do not write the job summary."
+    required: false
+    default: "true"
+outputs:
+  requests:
+    description: "Number of requests that named a known AI crawler."
+    value: ${{ steps.report.outputs.requests }}
+  crawlers:
+    description: "Number of different AI crawlers."
+    value: ${{ steps.report.outputs.crawlers }}
+  spoofed:
+    description: "Number of spoofed crawler requests. Empty when verify is off."
+    value: ${{ steps.report.outputs.spoofed }}
+  json:
+    description: "Path of the full report as JSON. It contains the requested paths."
+    value: ${{ steps.report.outputs.json }}
+runs:
+  using: "composite"
+  steps:
+    - id: report
+      shell: bash
+      env:
+        LOGS: ${{ inputs.logs }}
+        ROBOTS: ${{ inputs.robots }}
+        VERIFY: ${{ inputs.verify }}
+        DNS: ${{ inputs.dns }}
+        SINCE: ${{ inputs.since }}
+        HTML: ${{ inputs.html }}
+        SUMMARY: ${{ inputs.summary }}
+      run: bash "$GITHUB_ACTION_PATH/action.sh"

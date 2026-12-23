@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-24
+
+### Added
+
+- Trend for each crawler: a chart in the HTML report, a small bar line in the terminal, and `days` and `period` in the JSON.
+- `--markdown file`: a short summary without addresses or paths.
+- A GitHub Action that runs the report on your logs and writes the job summary.
+
 ## [0.1.0] - 2026-12-23
 
 First release.

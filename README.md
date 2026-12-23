@@ -38,11 +38,14 @@ Files ending in `.gz` are decompressed as they are read. The report counts malfo
 | `--verify` | Check each client address against the operator's published ranges and count requests as verified, spoofed or unverifiable. |
 | `--dns` | Also use reverse DNS for operators that document it. Turns on `--verify` and sends DNS queries for the addresses. |
 | `--html file` | Also write the report as one HTML page with no scripts or external files. |
+| `--markdown file` | Also write a short Markdown summary. It holds totals only, no addresses or paths. |
 | `--json` | Print the aggregate as JSON. |
 | `--since 7d` | Count crawler requests since the given duration before now. Units are `s`, `m`, `h`, `d`, and `w`. |
 | `--show-ips` | Include each crawler's distinct logged client IP addresses. |
 
 The report includes requests, bytes, unique paths, the ten most requested paths, status-code counts, and first and last seen times in UTC. A request that names several crawlers counts once in **Matched** and once for each named crawler. **Parsed** and **Skipped** cover all input lines, even with `--since`, except repeated Vercel entries for one request. Robots matching uses the full request path and query against the crawler's documented product token. The disallowed column shows disallowed requests out of checked requests. A dash or JSON `null` means the check was unavailable. Top paths group requests by path without query strings.
+
+When the logs cover more than one day, each crawler also gets a trend. It counts requests per UTC day, or per week and longer steps for long periods. The first and last steps can be incomplete, because logs rarely start and end at midnight.
 
 ## Verification
 
@@ -87,14 +90,50 @@ claudebot | 2026-12-20T10:01:00.000Z to 2026-12-20T10:05:00.125Z
 
 The test logs use documentation addresses, so every request that names a crawler is spoofed.
 
+## GitHub Action
+
+The action runs the same report on log files that an earlier step fetched, and writes a table to the job summary. This example reads one week of Cloudflare Logpush files from an S3-compatible bucket.
+
+```yaml
+name: AI crawler report
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - run: aws s3 cp "s3://$BUCKET/" logs --recursive --exclude "*" --include "*.log.gz"
+        env:
+          BUCKET: ${{ vars.LOG_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
+      - uses: victor-studios/ai-bot-report@v0.2.0
+        with:
+          logs: logs/*.log.gz
+          robots: https://example.com/robots.txt
+          since: 7d
+```
+
+| Input | What it does |
+| --- | --- |
+| `logs` | Required. One path or glob per line. `*` does not match across folders. |
+| `robots`, `since`, `html` | The same as the options above. |
+| `verify` | On by default. Set `false` to turn it off. |
+| `dns` | Set `true` to turn on `--dns`. |
+| `summary` | Set `false` to leave the job summary empty. |
+
+The outputs are `requests`, `crawlers`, `spoofed` and `json`, the path of the full report.
+
+Job summaries and artifacts of a public repository are public. The summary holds totals only. The HTML and JSON reports contain requested paths, so think before you upload them as artifacts.
+
 ## Privacy
 
-The command reads local files and uploads nothing. It uses the network only if you pass a robots.txt URL or `--dns`. `--verify` alone works offline. Client IP fields are omitted from every output unless you pass `--show-ips`. Reported paths retain the text from the log, with query strings removed.
-
-## Roadmap
-
-- GitHub Action for a scheduled report
-- Trend over time
+The command reads local files and uploads nothing. It uses the network only if you pass a robots.txt URL or `--dns`. `--verify` alone works offline. In the GitHub Action, the logs stay on the runner. Client IP fields are omitted from every output unless you pass `--show-ips`. Reported paths retain the text from the log, with query strings removed.
 
 ## Related
 

@@ -26,6 +26,7 @@ test("aggregates multiple logs with robots, without exposing client addresses", 
     uniquePaths: 2, topPaths: [{ path: "/about", requests: 2 }, { path: "/private", requests: 1 }],
     statuses: { 200: 1, 304: 1, 403: 1 },
     firstSeen: "2026-12-20T10:00:00.000Z", lastSeen: "2026-12-20T10:02:00.000Z",
+    days: [{ date: "2026-12-20", requests: 3 }],
     robots: { checked: 3, disallowed: 1, topOffendingPaths: [{ path: "/private", requests: 1 }] },
   });
   assert.equal(crawlers[1].requests, 2);

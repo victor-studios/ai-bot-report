@@ -25,3 +25,23 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm pack --dry-run
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: report
+        uses: ./
+        with:
+          logs: |
+            test/fixtures/combined.log
+            test/fixtures/cl*.log
+          robots: test/fixtures/robots.txt
+          html: report.html
+      - run: test "$REQUESTS" -gt 0 && test "$SPOOFED" -gt 0 && test -s "$JSON" && grep -q "AI crawler report" report.html
+        env:
+          REQUESTS: ${{ steps.report.outputs.requests }}
+          SPOOFED: ${{ steps.report.outputs.spoofed }}
+          JSON: ${{ steps.report.outputs.json }}
