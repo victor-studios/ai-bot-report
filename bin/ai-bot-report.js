@@ -103,6 +103,7 @@ async function main() {
   } catch (error) {
     console.error(safeText(error.message));
     console.error(usage);
+    process.exitCode = 2;
     return;
   }
   if (!options) {

@@ -26,6 +26,7 @@ function requestTarget(target) {
 export function createReport({ since = -Infinity, showIps = false, verify = false, allows } = {}) {
   const visits = new Map();
   let parsed = 0;
+  let inPeriod = 0;
   let matched = 0;
 
   return {
@@ -34,6 +35,7 @@ export function createReport({ since = -Infinity, showIps = false, verify = fals
       parsed++;
       const time = record.time.getTime();
       if (time < since) return;
+      inPeriod++;
 
       const claims = classifyAll(record.userAgent);
       if (!claims.length) return;
@@ -105,7 +107,7 @@ export function createReport({ since = -Infinity, showIps = false, verify = fals
           ...(verification && { verification: verification.get(visit.id) }),
           ...(ips && { ips: [...ips].sort() }),
         }));
-      return { parsed, skipped, matched, crawlers };
+      return { parsed, skipped, inPeriod, matched, crawlers };
     },
   };
 }

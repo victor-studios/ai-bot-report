@@ -42,7 +42,7 @@ Files ending in `.gz` are decompressed as they are read. The report counts malfo
 | `--since 7d` | Count crawler requests since the given duration before now. Units are `s`, `m`, `h`, `d`, and `w`. |
 | `--show-ips` | Include each crawler's distinct logged client IP addresses. |
 
-The report includes requests, bytes, unique paths, the ten most requested paths, status-code counts, and first and last seen times in UTC. A request that names several crawlers counts once in **Matched** and once for each named crawler. **Parsed** and **Skipped** cover all input lines, even with `--since`. Robots matching uses the full request path and query against the crawler's documented product token. The disallowed column shows disallowed requests out of checked requests. A dash or JSON `null` means the check was unavailable. Top paths group requests by path without query strings.
+The report includes requests, bytes, unique paths, the ten most requested paths, status-code counts, and first and last seen times in UTC. A request that names several crawlers counts once in **Matched** and once for each named crawler. **Parsed** and **Skipped** cover all input lines, even with `--since`, except repeated Vercel entries for one request. Robots matching uses the full request path and query against the crawler's documented product token. The disallowed column shows disallowed requests out of checked requests. A dash or JSON `null` means the check was unavailable. Top paths group requests by path without query strings.
 
 ## Verification
 
@@ -50,12 +50,13 @@ The report includes requests, bytes, unique paths, the ten most requested paths,
 | --- | --- |
 | Verified | The address is in a range the operator publishes, or passed forward-confirmed reverse DNS. |
 | Spoofed | The operator publishes a way to check, and the address failed it. |
-| Unverifiable | The operator publishes nothing to check against, or the log has no usable address. |
+| Unverifiable | The operator publishes nothing to check against, or only a reverse DNS rule and `--dns` is off, or the log has no usable address. |
 
-Two things can make a real crawler look spoofed:
+Three things can make a real crawler look spoofed:
 
 - **A proxy or CDN in front of your server.** If the log holds the proxy's address instead of the client's, every crawler fails. Configure the server to log the real client address first.
 - **Old logs or old data.** Ranges are the latest snapshots in the installed version of ai-crawlers, not those in force when the request was made.
+- **Failed DNS lookups.** With `--dns`, a lookup that fails or times out counts as a failed check. Use it with a working connection.
 
 If one User-Agent names several crawlers, the verdict covers the whole request.
 

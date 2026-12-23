@@ -56,3 +56,10 @@ test("renders one self-contained page and escapes text from the log", async () =
   assert.ok(!html.includes(openAi));
   assert.match(renderHtml(createReport().result()), /No crawler visits matched/);
 });
+
+test("says how many requests the date filter left out", () => {
+  const report = createReport({ since: Date.parse("2026-12-20T09:00:00Z") });
+  report.add(visit("192.0.2.10", "/"));
+  report.add({ ...visit("192.0.2.10", "/"), time: new Date("2026-11-01T00:00:00Z") });
+  assert.match(renderHtml(report.result()), /1 of 1 requests named a known crawler\. 1 older requests were left out\./);
+});

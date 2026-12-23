@@ -57,7 +57,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem .7
  * @param {ReturnType<ReturnType<typeof import("./report.js").createReport>["result"]>} result
  */
 export function renderHtml(result) {
-  const { parsed, skipped, matched, crawlers } = result;
+  const { parsed, skipped, inPeriod, matched, crawlers } = result;
   const verified = crawlers.some((crawler) => crawler.verification);
   const checked = crawlers.some((crawler) => crawler.robots);
   const headings = ["Crawler", "Operator", "Purpose", right("Requests"),
@@ -75,9 +75,10 @@ export function renderHtml(result) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>AI crawler report</title><style>${style}</style></head><body>
 <h1>AI crawler report</h1>
-<p>${count(matched)} of ${count(parsed)} requests named a known crawler. ${count(skipped)} log lines were skipped.</p>
+<p>${count(matched)} of ${count(inPeriod)} requests named a known crawler.${
+    inPeriod < parsed ? ` ${count(parsed - inPeriod)} older requests were left out.` : ""} ${count(skipped)} log lines were skipped.</p>
 <p class="muted">${verified
-    ? "Verified means the address belongs to the operator. Spoofed means it failed the operator's published check. If your log records a proxy's address instead of the visitor's, real crawlers fail too."
+    ? "Verified means the address belongs to the operator. Spoofed means it failed the operator's published check. If your log records a proxy's address instead of the visitor's, or a DNS lookup failed, real crawlers can look spoofed too."
     : "Crawlers are named by the User-Agent header, which anyone can set. Run with --verify to check the addresses."}</p>
 ${crawlers.length ? table(headings, rows) + crawlers.map(crawlerSection).join("") : "<p>No crawler visits matched.</p>"}
 <footer class="muted"><section>Made with <a href="https://github.com/victor-studios/ai-bot-report">ai-bot-report</a>.</section></footer>

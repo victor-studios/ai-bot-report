@@ -100,3 +100,12 @@ test("fetches robots.txt by URL and stops when the server has none", async () =>
     server.close();
   }
 });
+
+test("exits nonzero for wrong options", () => {
+  for (const args of [[], ["--bogus"], [fixtures[0], "--since", "soon"]]) {
+    const result = run(...args);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /Usage:/);
+  }
+  assert.equal(run("--help").status, 0);
+});
