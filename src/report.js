@@ -22,9 +22,9 @@ function requestTarget(target) {
 }
 
 /**
- * @param {{ since?: number, showIps?: boolean, verify?: boolean, allows?: (token: string, path: string) => boolean }} options
+ * @param {{ since?: number, until?: number, showIps?: boolean, verify?: boolean, allows?: (token: string, path: string) => boolean }} options
  */
-export function createReport({ since = -Infinity, showIps = false, verify = false, allows } = {}) {
+export function createReport({ since = -Infinity, until = Date.now() + 86_400_000, showIps = false, verify = false, allows } = {}) {
   const visits = new Map();
   let parsed = 0;
   let inPeriod = 0;
@@ -37,7 +37,8 @@ export function createReport({ since = -Infinity, showIps = false, verify = fals
     add(record) {
       parsed++;
       const time = record.time.getTime();
-      if (time < since) return;
+      // A date in the future is a mistake in the log, and would stretch every trend.
+      if (time < since || time > until) return;
       inPeriod++;
       from = Math.min(time, from);
       to = Math.max(time, to);
@@ -111,12 +112,12 @@ export function createReport({ since = -Infinity, showIps = false, verify = fals
             disallowed: robots.disallowed,
             topOffendingPaths: topPaths(robots.paths),
           },
-          ...(verification && { verification: verification.get(visit.id) }),
+          ...(verification && { verification: verification.crawlers.get(visit.id) }),
           ...(ips && { ips: [...ips].sort() }),
         }));
       // The first and last request of any kind, so that days without crawler visits count as empty.
       const period = inPeriod ? { from: new Date(from).toISOString(), to: new Date(to).toISOString() } : null;
-      return { parsed, skipped, inPeriod, matched, period, crawlers };
+      return { parsed, skipped, inPeriod, matched, ...(verification && { spoofed: verification.spoofed }), period, crawlers };
     },
   };
 }

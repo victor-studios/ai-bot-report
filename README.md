@@ -34,6 +34,7 @@ Files ending in `.gz` are decompressed as they are read. The report counts malfo
 
 | Option | What it does |
 | --- | --- |
+| `--files-from file` | Read more log paths from a file, one per line. Use it when there are too many for one command. |
 | `--robots file\|url` | Check requests against a robots.txt file or URL. Use the rules for the site and period covered by the logs. |
 | `--verify` | Check each client address against the operator's published ranges and count requests as verified, spoofed or unverifiable. |
 | `--dns` | Also use reverse DNS for operators that document it. Turns on `--verify` and sends DNS queries for the addresses. |
@@ -43,7 +44,7 @@ Files ending in `.gz` are decompressed as they are read. The report counts malfo
 | `--since 7d` | Count crawler requests since the given duration before now. Units are `s`, `m`, `h`, `d`, and `w`. |
 | `--show-ips` | Include each crawler's distinct logged client IP addresses. |
 
-The report includes requests, bytes, unique paths, the ten most requested paths, status-code counts, and first and last seen times in UTC. A request that names several crawlers counts once in **Matched** and once for each named crawler. **Parsed** and **Skipped** cover all input lines, even with `--since`, except repeated Vercel entries for one request. Robots matching uses the full request path and query against the crawler's documented product token. The disallowed column shows disallowed requests out of checked requests. A dash or JSON `null` means the check was unavailable. Top paths group requests by path without query strings.
+The report includes requests, bytes, unique paths, the ten most requested paths, status-code counts, and first and last seen times in UTC. A request that names several crawlers counts once in **Matched** and once for each named crawler. **Parsed** and **Skipped** cover all input lines, even with `--since`, except repeated Vercel entries for one request. Requests dated more than a day in the future are left out. Robots matching uses the full request path and query against the crawler's documented product token. The disallowed column shows disallowed requests out of checked requests. A dash or JSON `null` means the check was unavailable. Top paths group requests by path without query strings.
 
 When the logs cover more than one day, each crawler also gets a trend. It counts requests per UTC day, or per week and longer steps for long periods. The first and last steps can be incomplete, because logs rarely start and end at midnight.
 
@@ -92,7 +93,7 @@ The test logs use documentation addresses, so every request that names a crawler
 
 ## GitHub Action
 
-The action runs the same report on log files that an earlier step fetched, and writes a table to the job summary. This example reads one week of Cloudflare Logpush files from an S3-compatible bucket.
+The action runs the same report on log files that an earlier step fetched, and writes a table to the job summary. This example is for Cloudflare Logpush files in an S3-compatible bucket, organised in daily folders such as `20261224/`. It downloads the last eight folders and reports on the last seven days.
 
 ```yaml
 name: AI crawler report
@@ -106,7 +107,11 @@ jobs:
   report:
     runs-on: ubuntu-latest
     steps:
-      - run: aws s3 cp "s3://$BUCKET/" logs --recursive --exclude "*" --include "*.log.gz"
+      - run: |
+          for days in 0 1 2 3 4 5 6 7; do
+            folder=$(date -u -d "$days days ago" +%Y%m%d)
+            aws s3 cp "s3://$BUCKET/$folder/" "logs/$folder/" --recursive --only-show-errors
+          done
         env:
           BUCKET: ${{ vars.LOG_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -114,14 +119,14 @@ jobs:
           AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
       - uses: victor-studios/ai-bot-report@v0.2.0
         with:
-          logs: logs/*.log.gz
+          logs: logs/*/*.log.gz
           robots: https://example.com/robots.txt
           since: 7d
 ```
 
 | Input | What it does |
 | --- | --- |
-| `logs` | Required. One path or glob per line. `*` does not match across folders. |
+| `logs` | Required. One path or glob per line. `*` does not match across folders, and `**` is not supported. |
 | `robots`, `since`, `html` | The same as the options above. |
 | `verify` | On by default. Set `false` to turn it off. |
 | `dns` | Set `true` to turn on `--dns`. |

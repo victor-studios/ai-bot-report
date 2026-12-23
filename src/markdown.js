@@ -14,7 +14,7 @@ export function renderMarkdown(result) {
   const checked = crawlers.some((crawler) => crawler.robots);
   const lines = ["## AI crawler report", "",
     `${count(matched)} of ${count(inPeriod)} requests named a known crawler.${
-      inPeriod < parsed ? ` ${count(parsed - inPeriod)} older requests were left out.` : ""} ${count(skipped)} log lines were skipped.`, ""];
+      inPeriod < parsed ? ` ${count(parsed - inPeriod)} requests outside the period were left out.` : ""} ${count(skipped)} log lines were skipped.`, ""];
   if (!crawlers.length) return [...lines, "No crawler visits matched.", ""].join("\n");
 
   const trends = crawlers.map(({ days }) => trend(days, period, 30));

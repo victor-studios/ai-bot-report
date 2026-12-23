@@ -28,7 +28,10 @@ test("counts UTC days and fills the empty ones across the whole log", () => {
   assert.equal(unit, "day");
   assert.deepEqual(steps.map(({ requests }) => requests), [0, 0, 2, 0, 1, 0]);
   assert.equal(sparkline(steps), "▁▁█▁▅▁");
-  assert.match(renderHtml(result), /aria-label="Requests per day, 2026-12-17 to 2026-12-22, highest 2"/);
+  const html = renderHtml(result);
+  assert.match(html, /aria-label="Requests per day, 2026-12-17 to 2026-12-22, highest 2"/);
+  assert.deepEqual([...html.matchAll(/<rect x="(\d+)" y="(\d+)" width="8" height="(\d+)"/g)].map((bar) => bar.slice(1).map(Number)),
+    [[21, 0, 60], [41, 30, 30]]);
 });
 
 test("never loses a request and never exceeds the limit, whatever the period", () => {
@@ -61,4 +64,10 @@ test("the Markdown summary holds no address and no text from the log", () => {
   assert.doesNotMatch(markdown, /secret|192\.0\.2|<b>/);
   assert.match(markdown, /\| gptbot \| OpenAI \| training \| 1 \| █▁ \|/);
   assert.match(markdown, /\| Crawler \| Operator \| Purpose \| Requests \| Per day \|\n\| --- \| --- \| --- \| ---: \| --- \|/);
+});
+
+test("a wrong date in the future does not stretch the trend", () => {
+  const result = report(visit("2026-12-20T10:00:00Z"), visit("2026-12-21T10:00:00Z"), visit("2099-01-01T00:00:00Z", "Mozilla/5.0"));
+  assert.equal(result.period.to, "2026-12-21T10:00:00.000Z");
+  assert.equal(result.parsed - result.inPeriod, 1);
 });

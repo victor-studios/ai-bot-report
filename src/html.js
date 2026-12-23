@@ -35,7 +35,8 @@ function chart(days, period) {
   if (steps.length < 2) return "";
   const highest = Math.max(...steps.map(({ requests }) => requests));
   const bars = steps.map(({ date, requests }, index) => {
-    const height = Math.round(requests / highest * 600) / 10;
+    // At least 1, so that a single request stays visible next to a busy day.
+    const height = Math.max(1, Math.round(requests / highest * 600) / 10);
     return `<g><title>${text(date)}: ${count(requests)}</title><rect class="hit" x="${index * 10}" width="10" height="60"/>${
       requests ? `<rect x="${index * 10 + 1}" y="${60 - height}" width="8" height="${height}"/>` : ""}</g>`;
   }).join("");
@@ -93,7 +94,7 @@ export function renderHtml(result) {
 <title>AI crawler report</title><style>${style}</style></head><body>
 <h1>AI crawler report</h1>
 <p>${count(matched)} of ${count(inPeriod)} requests named a known crawler.${
-    inPeriod < parsed ? ` ${count(parsed - inPeriod)} older requests were left out.` : ""} ${count(skipped)} log lines were skipped.</p>
+    inPeriod < parsed ? ` ${count(parsed - inPeriod)} requests outside the period were left out.` : ""} ${count(skipped)} log lines were skipped.</p>
 <p class="muted">${verified
     ? "Verified means the address belongs to the operator. Spoofed means it failed the operator's published check. If your log records a proxy's address instead of the visitor's, or a DNS lookup failed, real crawlers can look spoofed too."
     : "Crawlers are named by the User-Agent header, which anyone can set. Run with --verify to check the addresses."}</p>
