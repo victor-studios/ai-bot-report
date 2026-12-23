@@ -21,9 +21,9 @@ function requestTarget(target) {
 }
 
 /**
- * @param {{ since?: number, showIps?: boolean, allows?: (token: string, path: string) => boolean }} options
+ * @param {{ since?: number, showIps?: boolean, verify?: boolean, allows?: (token: string, path: string) => boolean }} options
  */
-export function createReport({ since = -Infinity, showIps = false, allows } = {}) {
+export function createReport({ since = -Infinity, showIps = false, verify = false, allows } = {}) {
   const visits = new Map();
   let parsed = 0;
   let matched = 0;
@@ -45,33 +45,52 @@ export function createReport({ since = -Infinity, showIps = false, allows } = {}
         const token = tokens.get(claim.id);
         if (!visits.has(claim.id)) {
           visits.set(claim.id, {
-            ...claim, requests: 0, bytes: 0, paths: new Map(), statuses: new Map(),
+            ...claim, requests: 0, bytes: null, paths: new Map(), statuses: new Map(),
             first: time, last: time, ips: showIps ? new Set() : null,
+            clients: verify ? new Map() : null,
             robots: allows && token ? { checked: 0, disallowed: 0, paths: new Map() } : null,
           });
         }
         const visit = visits.get(claim.id);
         visit.requests++;
-        visit.bytes += record.bytes;
+        if (record.bytes !== null) visit.bytes = (visit.bytes ?? 0) + record.bytes;
         visit.first = Math.min(time, visit.first);
         visit.last = Math.max(time, visit.last);
         increment(visit.paths, path);
         increment(visit.statuses, record.status);
         visit.ips?.add(record.ip);
+        let disallowed = false;
         if (visit.robots && target.startsWith("/")) {
           visit.robots.checked++;
-          if (!allows(token, target)) {
+          disallowed = !allows(token, target);
+          if (disallowed) {
             visit.robots.disallowed++;
             increment(visit.robots.paths, path);
           }
         }
+        if (visit.clients) {
+          const key = `${record.ip}\n${record.userAgent}`;
+          let client = visit.clients.get(key);
+          if (!client) {
+            client = { id: claim.id, userAgent: record.userAgent, ip: record.ip, requests: 0, disallowed: visit.robots && 0 };
+            visit.clients.set(key, client);
+          }
+          client.requests++;
+          if (disallowed) client.disallowed++;
+        }
       }
     },
 
-    result(skipped = 0) {
+    /** Every distinct crawler, address and User-Agent, for verifyClients. Empty unless verify is set. */
+    clients() {
+      return [...visits.values()].flatMap(({ clients }) => clients ? [...clients.values()] : []);
+    },
+
+    /** @param {number} skipped @param {Awaited<ReturnType<typeof import("./verify.js").verifyClients>>} [verification] */
+    result(skipped = 0, verification) {
       const crawlers = [...visits.values()]
         .sort((a, b) => b.requests - a.requests || a.id.localeCompare(b.id))
-        .map(({ paths, statuses, first, last, robots, ips, ...visit }) => ({
+        .map(({ paths, statuses, first, last, robots, ips, clients, ...visit }) => ({
           ...visit,
           uniquePaths: paths.size,
           topPaths: topPaths(paths),
@@ -83,6 +102,7 @@ export function createReport({ since = -Infinity, showIps = false, allows } = {}
             disallowed: robots.disallowed,
             topOffendingPaths: topPaths(robots.paths),
           },
+          ...(verification && { verification: verification.get(visit.id) }),
           ...(ips && { ips: [...ips].sort() }),
         }));
       return { parsed, skipped, matched, crawlers };

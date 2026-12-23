@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 const fixtures = ["combined.log.gz", "common.log", "caddy.log"].map((name) => `test/fixtures/${name}`);
@@ -48,5 +53,50 @@ test("exits nonzero for unreadable logs and robots files", () => {
     const result = run(...args);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Cannot read/);
+  }
+});
+
+test("writes an HTML report with verified and spoofed totals", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "ai-bot-report-"));
+  try {
+    const file = join(folder, "report.html");
+    const result = run(...fixtures, ...robots, "--verify", "--html", file);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Requests\s+Verified\s+Spoofed\s+Unverifiable/);
+    assert.match(result.stdout, /Disallowed {2}verified \(0\), spoofed \(1\), unverifiable \(0\)/);
+    assert.match(await readFile(file, "utf8"), /^<!doctype html>/);
+    const failed = run(...fixtures, "--html", join(folder, "missing", "report.html"));
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /Cannot write/);
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+});
+
+test("fetches robots.txt by URL and stops when the server has none", async () => {
+  const server = createServer((request, response) => {
+    if (request.url === "/robots.txt") return response.end("User-agent: *\nDisallow: /about\n");
+    response.statusCode = 404;
+    response.end();
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const site = `http://127.0.0.1:${server.address().port}`;
+  // The server runs in this process, so the command must not block it.
+  const runAsync = async (url) => {
+    const child = spawn(process.execPath, ["bin/ai-bot-report.js", fixtures[0], "--robots", url, "--json"]);
+    const output = { stdout: "", stderr: "" };
+    for (const name of ["stdout", "stderr"]) child[name].on("data", (data) => { output[name] += data; });
+    const [status] = await once(child, "close");
+    return { ...output, status };
+  };
+  try {
+    const found = await runAsync(`${site}/robots.txt`);
+    assert.equal(found.status, 0, found.stderr);
+    assert.ok(JSON.parse(found.stdout).crawlers.some(({ robots }) => robots.disallowed > 0));
+    const missing = await runAsync(`${site}/other.txt`);
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /the server answered 404/);
+  } finally {
+    server.close();
   }
 });

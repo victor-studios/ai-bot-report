@@ -1,7 +1,7 @@
 {
   "name": "@victor-studios/ai-bot-report",
   "version": "0.1.0",
-  "description": "Report crawler visits and robots.txt compliance from local access logs.",
+  "description": "See which AI crawlers visit your site, which are fake, and whether they obey robots.txt. Reads nginx, Apache, Caddy, Cloudflare and Vercel logs locally.",
   "license": "MIT",
   "author": "Victor Studios (https://vstd.io)",
   "repository": {
@@ -12,11 +12,28 @@
     "url": "https://github.com/victor-studios/ai-bot-report/issues"
   },
   "homepage": "https://github.com/victor-studios/ai-bot-report#readme",
+  "keywords": [
+    "ai-crawlers",
+    "access-log",
+    "log-analyzer",
+    "robots-txt",
+    "gptbot",
+    "claudebot",
+    "googlebot",
+    "bot-detection",
+    "nginx",
+    "cloudflare",
+    "seo",
+    "cli"
+  ],
   "type": "module",
   "bin": {
     "ai-bot-report": "./bin/ai-bot-report.js"
   },
-  "files": ["bin", "src"],
+  "files": [
+    "bin",
+    "src"
+  ],
   "engines": {
     "node": ">=20"
   },
@@ -24,7 +41,8 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@victor-studios/ai-crawlers": "^0.1.0"
+    "@victor-studios/ai-crawlers": "^0.1.0",
+    "@victor-studios/verify-ai-bot": "^0.1.0"
   },
   "publishConfig": {
     "access": "public"
