@@ -3,21 +3,25 @@ import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { parseLog } from "../src/parse.js";
 import { renderHtml } from "../src/html.js";
+import { renderMarkdown } from "../src/markdown.js";
 import { createReport } from "../src/report.js";
 import { parseRobots } from "../src/robots.js";
+import { sparkline, trend } from "../src/trend.js";
 import { verifyClients } from "../src/verify.js";
 
-const usage = "Usage: ai-bot-report <log...> [--robots file|url] [--verify] [--dns] [--html file] [--json] [--since 7d] [--show-ips]";
+const usage = "Usage: ai-bot-report <log...> [--files-from file] [--robots file|url] [--verify] [--dns] [--html file] [--markdown file] [--json] [--since 7d] [--show-ips]";
 const units = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 };
 
 function optionsFromArgs() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      "files-from": { type: "string" },
       robots: { type: "string" },
       verify: { type: "boolean" },
       dns: { type: "boolean" },
       html: { type: "string" },
+      markdown: { type: "string" },
       json: { type: "boolean" },
       since: { type: "string" },
       "show-ips": { type: "boolean" },
@@ -25,7 +29,7 @@ function optionsFromArgs() {
     },
   });
   if (values.help) return null;
-  if (!positionals.length) throw new Error("Supply at least one access log.");
+  if (!positionals.length && values["files-from"] === undefined) throw new Error("Supply at least one access log.");
   let since;
   if (values.since !== undefined) {
     const duration = /^(\d+)([smhdw])$/.exec(values.since);
@@ -36,8 +40,8 @@ function optionsFromArgs() {
     since = Date.now() - milliseconds;
   }
   return {
-    files: positionals, robots: values.robots, verify: values.verify || values.dns, dns: values.dns,
-    html: values.html, json: values.json, since, showIps: values["show-ips"],
+    files: positionals, filesFrom: values["files-from"], robots: values.robots, verify: values.verify || values.dns, dns: values.dns,
+    html: values.html, markdown: values.markdown, json: values.json, since, showIps: values["show-ips"],
   };
 }
 
@@ -84,6 +88,8 @@ function printTable(result) {
   for (const crawler of result.crawlers) {
     console.log(`\n${crawler.id} | ${crawler.firstSeen} to ${crawler.lastSeen}`);
     console.log(`  Statuses  ${Object.entries(crawler.statuses).map(([code, count]) => `${code} (${count})`).join(", ")}`);
+    const { unit, steps } = trend(crawler.days, result.period, 30);
+    if (steps.length > 1) console.log(`  Per ${unit}  ${sparkline(steps)}  from ${steps[0].date}`);
     console.log(`  Top paths  ${formatPaths(crawler.topPaths)}`);
     if (crawler.robots?.disallowed) {
       if (crawler.verification) {
@@ -111,7 +117,17 @@ async function main() {
     return;
   }
 
-  const { files, robots, verify, dns, html, json, since, showIps } = options;
+  const { files, filesFrom, robots, verify, dns, html, markdown, json, since, showIps } = options;
+  if (filesFrom !== undefined) {
+    try {
+      for (const line of (await readFile(filesFrom, "utf8")).split(/\r?\n/)) if (line) files.push(line);
+      if (!files.length) throw new Error("it lists no logs");
+    } catch (error) {
+      console.error(safeText(`Cannot read ${filesFrom}: ${error.message}`));
+      process.exitCode = 1;
+      return;
+    }
+  }
   const stats = { skipped: 0 };
   let allows;
   if (robots !== undefined) {
@@ -135,11 +151,12 @@ async function main() {
     }
   }
   const result = report.result(stats.skipped, verify ? await verifyClients(report.clients(), { dns }) : undefined);
-  if (html !== undefined) {
+  for (const [file, render] of [[html, renderHtml], [markdown, renderMarkdown]]) {
+    if (file === undefined) continue;
     try {
-      await writeFile(html, renderHtml(result));
+      await writeFile(file, render(result));
     } catch (error) {
-      console.error(safeText(`Cannot write ${html}: ${error.message}`));
+      console.error(safeText(`Cannot write ${file}: ${error.message}`));
       process.exitCode = 1;
       return;
     }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +26,7 @@ test("aggregates multiple logs with robots, without exposing client addresses", 
     uniquePaths: 2, topPaths: [{ path: "/about", requests: 2 }, { path: "/private", requests: 1 }],
     statuses: { 200: 1, 304: 1, 403: 1 },
     firstSeen: "2026-12-20T10:00:00.000Z", lastSeen: "2026-12-20T10:02:00.000Z",
+    days: [{ date: "2026-12-20", requests: 3 }],
     robots: { checked: 3, disallowed: 1, topOffendingPaths: [{ path: "/private", requests: 1 }] },
   });
   assert.equal(crawlers[1].requests, 2);
@@ -108,4 +109,22 @@ test("exits nonzero for wrong options", () => {
     assert.match(result.stderr, /Usage:/);
   }
   assert.equal(run("--help").status, 0);
+});
+
+test("prints the trend, writes Markdown and reads log paths from a file", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "ai-bot-report-"));
+  try {
+    const line = (day) => `192.0.2.10 - - [${day}/Dec/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 1 "-" "GPTBot/1.4"\n`;
+    await writeFile(join(folder, "a.log"), line(20));
+    await writeFile(join(folder, "b.log"), line(22) + line(22));
+    await writeFile(join(folder, "list"), `${join(folder, "a.log")}\n${join(folder, "b.log")}\n`);
+    const result = run("--files-from", join(folder, "list"), "--markdown", join(folder, "summary.md"));
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Per day {2}▅▁█ {2}from 2026-12-20/);
+    assert.match(await readFile(join(folder, "summary.md"), "utf8"), /\| gptbot \| OpenAI \| training \| 3 \| ▅▁█ \|/);
+    await writeFile(join(folder, "list"), "\n");
+    assert.equal(run("--files-from", join(folder, "list")).status, 1);
+  } finally {
+    await rm(folder, { recursive: true });
+  }
 });

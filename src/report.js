@@ -1,5 +1,6 @@
 import { crawlers } from "@victor-studios/ai-crawlers";
 import { classifyAll } from "./classify.js";
+import { dayNumber, daysOf } from "./trend.js";
 
 const tokens = new Map(crawlers.map(({ id, robotsTxt }) => [id, robotsTxt.token]));
 
@@ -21,21 +22,26 @@ function requestTarget(target) {
 }
 
 /**
- * @param {{ since?: number, showIps?: boolean, verify?: boolean, allows?: (token: string, path: string) => boolean }} options
+ * @param {{ since?: number, until?: number, showIps?: boolean, verify?: boolean, allows?: (token: string, path: string) => boolean }} options
  */
-export function createReport({ since = -Infinity, showIps = false, verify = false, allows } = {}) {
+export function createReport({ since = -Infinity, until = Date.now() + 86_400_000, showIps = false, verify = false, allows } = {}) {
   const visits = new Map();
   let parsed = 0;
   let inPeriod = 0;
   let matched = 0;
+  let from = Infinity;
+  let to = -Infinity;
 
   return {
     /** @param {import("./parse.js").LogRecord} record */
     add(record) {
       parsed++;
       const time = record.time.getTime();
-      if (time < since) return;
+      // A date in the future is a mistake in the log, and would stretch every trend.
+      if (time < since || time > until) return;
       inPeriod++;
+      from = Math.min(time, from);
+      to = Math.max(time, to);
 
       const claims = classifyAll(record.userAgent);
       if (!claims.length) return;
@@ -47,7 +53,7 @@ export function createReport({ since = -Infinity, showIps = false, verify = fals
         const token = tokens.get(claim.id);
         if (!visits.has(claim.id)) {
           visits.set(claim.id, {
-            ...claim, requests: 0, bytes: null, paths: new Map(), statuses: new Map(),
+            ...claim, requests: 0, bytes: null, paths: new Map(), statuses: new Map(), days: new Map(),
             first: time, last: time, ips: showIps ? new Set() : null,
             clients: verify ? new Map() : null,
             robots: allows && token ? { checked: 0, disallowed: 0, paths: new Map() } : null,
@@ -60,6 +66,7 @@ export function createReport({ since = -Infinity, showIps = false, verify = fals
         visit.last = Math.max(time, visit.last);
         increment(visit.paths, path);
         increment(visit.statuses, record.status);
+        increment(visit.days, dayNumber(time));
         visit.ips?.add(record.ip);
         let disallowed = false;
         if (visit.robots && target.startsWith("/")) {
@@ -92,22 +99,25 @@ export function createReport({ since = -Infinity, showIps = false, verify = fals
     result(skipped = 0, verification) {
       const crawlers = [...visits.values()]
         .sort((a, b) => b.requests - a.requests || a.id.localeCompare(b.id))
-        .map(({ paths, statuses, first, last, robots, ips, clients, ...visit }) => ({
+        .map(({ paths, statuses, days, first, last, robots, ips, clients, ...visit }) => ({
           ...visit,
           uniquePaths: paths.size,
           topPaths: topPaths(paths),
           statuses: Object.fromEntries(statuses),
           firstSeen: new Date(first).toISOString(),
           lastSeen: new Date(last).toISOString(),
+          days: daysOf(days),
           robots: robots && {
             checked: robots.checked,
             disallowed: robots.disallowed,
             topOffendingPaths: topPaths(robots.paths),
           },
-          ...(verification && { verification: verification.get(visit.id) }),
+          ...(verification && { verification: verification.crawlers.get(visit.id) }),
           ...(ips && { ips: [...ips].sort() }),
         }));
-      return { parsed, skipped, inPeriod, matched, crawlers };
+      // The first and last request of any kind, so that days without crawler visits count as empty.
+      const period = inPeriod ? { from: new Date(from).toISOString(), to: new Date(to).toISOString() } : null;
+      return { parsed, skipped, inPeriod, matched, ...(verification && { spoofed: verification.spoofed }), period, crawlers };
     },
   };
 }
