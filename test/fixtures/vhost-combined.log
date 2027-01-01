@@ -1,0 +1,2 @@
+www.example.com:443 192.0.2.10 - - [20/Dec/2026:10:00:00 +0000] "GET /private HTTP/1.1" 403 25 "-" "GPTBot/1.0"
+www.example.com:443 2001:db8::10 - - [20/Dec/2026:10:01:00 +0000] "GET / HTTP/1.1" 200 40 "-" "ClaudeBot/1.0"
