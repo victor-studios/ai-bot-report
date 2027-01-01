@@ -2,6 +2,17 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2027-01-02
+
+### Added
+
+- Reads Amazon CloudFront standard logs, AWS Application and Classic Load Balancer logs, and IIS and other W3C extended logs.
+
+### Fixed
+
+- Combined logs with extra fields after the User-Agent were skipped. The configuration file of the nginx packages writes such logs, so reports for those servers were empty.
+- Apache `vhost_combined` logs, user names with a space and requests with a space in the path were skipped.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

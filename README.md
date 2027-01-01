@@ -25,12 +25,15 @@ ai-bot-report access.log access.log.1.gz --robots robots.txt --since 7d
 
 These formats are detected per line:
 
-- Apache and nginx combined and common logs
+- Apache and nginx combined and common logs, also with a site name in front (`vhost_combined`) or extra fields after the User-Agent, as in the configuration file of the nginx packages
 - Caddy JSON access logs
+- Amazon CloudFront standard logs
+- AWS Application Load Balancer and Classic Load Balancer access logs
+- IIS logs and other W3C extended logs with a `#Fields:` line that names the columns
 - Cloudflare Logpush HTTP requests as NDJSON, with the fields `ClientIP`, `ClientRequestMethod`, `ClientRequestURI`, `ClientRequestUserAgent`, `EdgeResponseBytes`, `EdgeResponseStatus` and `EdgeStartTimestamp`
 - Vercel log drains as NDJSON. Entries that share a request id count once. Vercel does not log response sizes, so bytes are shown as a dash.
 
-Files ending in `.gz` are decompressed as they are read. The report counts malformed lines as skipped. Common logs have no User-Agent field, so their lines count as parsed and cannot be attributed.
+Files ending in `.gz` are decompressed as they are read. The report counts malformed lines as skipped. Header lines that start with `#` are not counted. Common logs have no User-Agent field, so their lines count as parsed and cannot be attributed.
 
 | Option | What it does |
 | --- | --- |
@@ -117,7 +120,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
-      - uses: victor-studios/ai-bot-report@v0.2.0
+      - uses: victor-studios/ai-bot-report@v0.3.0
         with:
           logs: logs/*/*.log.gz
           robots: https://example.com/robots.txt
